@@ -68,6 +68,21 @@ export function firstReplyFor(platform, rule, mediaId, user) {
 /** La regla envía contenido por mensaje privado (si no, solo responde el comentario). */
 export const hasDm = (rule) => Boolean(String(rule?.content_msg || '').trim());
 
+const VARIANT_SEP = '\n---\n';
+
+/** Variantes de un texto: separadas por una línea que solo contiene ---. */
+export function splitVariants(text) {
+  return String(text || '').split(/\r?\n[ \t]*---[ \t]*\r?\n/).map((v) => v.trim()).filter(Boolean);
+}
+
+export const joinVariants = (list) => list.map((v) => String(v ?? '').trim()).filter(Boolean).join(VARIANT_SEP);
+
+/** Una variante al azar. */
+export function pickVariant(text, random = Math.random) {
+  const list = splitVariants(text);
+  return list.length ? list[Math.floor(random() * list.length)] : '';
+}
+
 /** Reemplaza {username} y {nombre} en los textos. */
 export function render(template, vars = {}) {
   return String(template || '').replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null && vars[k] !== '' ? String(vars[k]) : ''))

@@ -149,3 +149,11 @@ test('panel: actividad filtrable por plataforma y por pestaña', async () => {
   const ytTab = await page('tab=youtube');
   assert.ok(ytTab.includes('evento-yt') && !ytTab.includes('evento-tt'));
 });
+
+test('API: public_replies guarda variantes', async () => {
+  const r = await call('POST', '/rules', { platform: 'youtube', keywords: ['guia'], public_replies: ['Uno', 'Dos', 'Tres'] });
+  const body = await r.json();
+  assert.equal(r.status, 201);
+  assert.deepEqual(body.public_replies, ['Uno', 'Dos', 'Tres']);
+  assert.equal((await call('POST', '/rules', { platform: 'youtube', keywords: ['g'], public_replies: 'x' })).status, 400);
+});

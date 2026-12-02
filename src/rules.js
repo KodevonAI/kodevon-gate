@@ -1,6 +1,9 @@
 // Lógica compartida para crear/editar reglas (panel y API).
 import * as ig from './instagram.js';
 import * as fb from './facebook.js';
+import { splitVariants, joinVariants } from './engine.js';
+
+const MAX_VARIANTS = 10;
 
 export const PLATFORMS = ['instagram', 'tiktok', 'youtube', 'facebook'];
 
@@ -72,6 +75,11 @@ export async function buildRule(input, { existing = null, applyDefaults = false 
     if (f === 'active' || f === 'media_id') continue;
     if (b[f] !== undefined) rule[f] = b[f] == null ? '' : b[f];
   }
+  if (b.public_replies !== undefined) {
+    if (!Array.isArray(b.public_replies)) throw new RuleError('public_replies debe ser un arreglo de textos');
+    rule.public_reply = joinVariants(b.public_replies);
+  }
+  if (splitVariants(rule.public_reply).length > MAX_VARIANTS) throw new RuleError(`Máximo ${MAX_VARIANTS} variantes de respuesta pública`);
   if (Array.isArray(rule.keywords)) rule.keywords = rule.keywords.join(', ');
   rule.keywords = String(rule.keywords || '').split(',').map((k) => k.trim()).filter(Boolean).join(', ');
 
@@ -109,6 +117,7 @@ export function serializeRule(r) {
     keywords: String(r.keywords || '').split(',').map((k) => k.trim()).filter(Boolean),
     media_id: r.media_id || null,
     public_reply: r.public_reply,
+    public_replies: splitVariants(r.public_reply),
     ask_follow_msg: r.ask_follow_msg,
     not_following_msg: r.not_following_msg,
     content_msg: r.content_msg,

@@ -462,3 +462,17 @@ test('TikTok e IG: comodín responde cualquier comentario del post, una vez por 
   await ig.handleWebhook(c('x3', 'u2'));
   assert.deepEqual(calls.map((k) => k.url.match(/\/(x\d)\/replies/)[1]), ['x1', 'x3']);
 });
+
+test('variantes: responde con una de las respuestas al azar', async () => {
+  const { pickVariant, splitVariants } = await import('../src/engine.js');
+  const t = 'Uno {nombre}\n---\nDos {nombre}\n---\nTres {nombre}';
+  assert.deepEqual(splitVariants(t), ['Uno {nombre}', 'Dos {nombre}', 'Tres {nombre}']);
+  assert.equal(pickVariant(t, () => 0.99), 'Tres {nombre}');
+  saveRule({ platform: 'youtube', keywords: '*', media_id: 'v1', public_reply: t, active: true });
+  setSetting('yt_channel_id', 'MYCH');
+  const replies = [];
+  const th = (id, a) => ({ id, snippet: { videoId: 'v1', topLevelComment: { snippet: { textOriginal: 'hola', authorChannelId: { value: a }, authorDisplayName: a } } } });
+  await yt.processThreads([th('t1', 'A'), th('t2', 'B'), th('t3', 'C'), th('t4', 'D')], { reply: async (p, text) => replies.push(text) });
+  assert.equal(replies.length, 4);
+  assert.ok(replies.every((r) => /^(Uno|Dos|Tres) [A-D]$/.test(r)));
+});

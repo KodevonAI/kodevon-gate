@@ -4,7 +4,7 @@
 import { config } from './config.js';
 import { request } from './http.js';
 import { getSetting, setSetting, markSeen, unmarkSeen, logEvent, listRules, upsertSession } from './db.js';
-import { matchRule, firstReplyFor, hasDm, render } from './engine.js';
+import { matchRule, firstReplyFor, hasDm, render, pickVariant } from './engine.js';
 import * as ig from './instagram.js';
 
 const P = 'facebook';
@@ -133,7 +133,7 @@ export async function handleComment(value) {
   const vars = { username: from.name || '', nombre: firstName(from.name) };
   logEvent(P, 'info', `Comentario de ${from.name || from.id} con palabra clave (regla #${rule.id})`);
   if (rule.public_reply) {
-    try { await replyToComment(commentId, render(rule.public_reply, vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
+    try { await replyToComment(commentId, render(pickVariant(rule.public_reply), vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
   }
   if (!hasDm(rule)) return; // regla solo de comentario
   try {
