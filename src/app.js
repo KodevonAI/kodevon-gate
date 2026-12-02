@@ -109,7 +109,7 @@ export function createApp() {
   // ---------- Panel ----------
   const admin = express.Router();
   admin.use(basicAuth);
-  admin.get('/', (req, res) => res.send(renderAdmin({ flash: req.query.ok ? String(req.query.ok) : '', tab: String(req.query.tab || 'instagram') })));
+  admin.get('/', (req, res) => res.send(renderAdmin({ flash: req.query.ok ? String(req.query.ok) : '', tab: String(req.query.tab || 'instagram'), platform: String(req.query.p || '') })));
   admin.post('/rules', async (req, res) => {
     const b = { ...req.body, active: req.body.active === 'on' };
     try {

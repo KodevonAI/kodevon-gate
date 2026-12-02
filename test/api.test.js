@@ -136,3 +136,16 @@ test('API: comodín * exige post/video', async () => {
   const ok = await call('POST', '/rules', { platform: 'youtube', keywords: ['*'], media_url: 'https://youtu.be/abcdefghijk', public_reply: 'Guía' });
   assert.equal(ok.status, 201);
 });
+
+test('panel: actividad filtrable por plataforma y por pestaña', async () => {
+  const { logEvent } = await import('../src/db.js');
+  logEvent('youtube', 'info', 'evento-yt');
+  logEvent('tiktok', 'info', 'evento-tt');
+  const page = (q) => fetch(`${base.replace('/api/v1', '')}/admin?${q}`, { headers: { authorization: `Basic ${Buffer.from('admin:pw').toString('base64')}` } }).then((r) => r.text());
+  const all = await page('tab=actividad');
+  assert.ok(all.includes('evento-yt') && all.includes('evento-tt'));
+  const yt = await page('tab=actividad&p=youtube');
+  assert.ok(yt.includes('evento-yt') && !yt.includes('evento-tt'));
+  const ytTab = await page('tab=youtube');
+  assert.ok(ytTab.includes('evento-yt') && !ytTab.includes('evento-tt'));
+});
