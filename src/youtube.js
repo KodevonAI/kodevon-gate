@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { request } from './http.js';
 import { getSetting, setSetting, markSeen, logEvent } from './db.js';
-import { matchRule, firstReplyFor, render } from './engine.js';
+import { matchRule, firstReplyFor, render, pickVariant } from './engine.js';
 
 const P = 'youtube';
 const YT = 'https://www.googleapis.com/youtube/v3';
@@ -70,7 +70,7 @@ export async function processThreads(items, { initialize = false, reply }) {
     if (!firstReplyFor(P, rule, th.snippet?.videoId, top.authorChannelId?.value || top.authorDisplayName)) continue; // ya le respondimos en este video
     const name = String(top.authorDisplayName || '').replace(/^@/, '');
     try {
-      await reply(th.id, render(rule.public_reply, { username: name, nombre: name }));
+      await reply(th.id, render(pickVariant(rule.public_reply), { username: name, nombre: name }));
       logEvent(P, 'info', `Respondido comentario de ${name} (regla #${rule.id})`);
     } catch (e) {
       logEvent(P, 'error', `No se pudo responder: ${e.message}`);

@@ -149,9 +149,21 @@ function ruleCard(p, r) {
   ${modal(id, `${esc(PLATFORM_LABEL[p])} · ${esc(r.name || `Regla #${r.id}`)}`, ruleForm(p, r))}`;
 }
 
+/** Eventos recientes; `platform` vacío = todas. */
+function recentEvents(platform, limit) {
+  return platform
+    ? getDb().prepare('SELECT * FROM events WHERE platform = ? ORDER BY id DESC LIMIT ?').all(platform, limit)
+    : getDb().prepare('SELECT * FROM events ORDER BY id DESC LIMIT ?').all(limit);
+}
+
+function eventsTable(events, showPlatform = true) {
+  const rows = events.map((e) => `<tr><td class="muted">${esc(e.created_at)}</td>${showPlatform ? `<td>${esc(PLATFORM_LABEL[e.platform] || e.platform)}</td>` : ''}<td class="${esc(e.level)}">${esc(e.message)}</td></tr>`).join('');
+  return `<table>${rows || '<tr><td class="muted">Sin actividad todavía</td></tr>'}</table>`;
+}
+
 const TABS = [...ALL.map((p) => [p, PLATFORM_LABEL[p]]), ['conexiones', 'Conexiones'], ['actividad', 'Actividad']];
 
-export function renderAdmin({ flash = '', tab = 'instagram' } = {}) {
+export function renderAdmin({ flash = '', tab = 'instagram', platform = '' } = {}) {
   if (tab === 'reglas') tab = 'instagram';
   if (!TABS.some(([k]) => k === tab)) tab = 'instagram';
   const st = status();
@@ -167,12 +179,17 @@ export function renderAdmin({ flash = '', tab = 'instagram' } = {}) {
       <h3>Reglas (${rules.length})</h3>
       ${rules.length ? `<div class="grid">${rules.map((r) => ruleCard(p, r)).join('')}</div>` : '<p class="muted">Todavía no hay reglas en esta plataforma.</p>'}
       ${modal(`new-${p}`, `Nueva regla de ${PLATFORM_LABEL[p]}`, ruleForm(p))}
-    </section>`;
+    </section>
+    <section><div class="sec-head"><h2>Actividad de ${PLATFORM_LABEL[p]}</h2><a href="/admin?tab=actividad&p=${p}">Ver toda →</a></div>
+      ${eventsTable(recentEvents(p, 15), false)}</section>`;
   } else if (tab === 'conexiones') {
     body = setupSection() + ALL.map((p) => `<section><h2>${PLATFORM_LABEL[p]} <span class="pill">${esc(st[p])}</span></h2>${connectBlock(p)}</section>`).join('');
   } else {
-    const events = getDb().prepare('SELECT * FROM events ORDER BY id DESC LIMIT 200').all();
-    body = `<section><h2>Actividad reciente</h2><table>${events.map((e) => `<tr><td class="muted">${esc(e.created_at)}</td><td>${esc(e.platform)}</td><td class="${esc(e.level)}">${esc(e.message)}</td></tr>`).join('') || '<tr><td class="muted">Sin actividad todavía</td></tr>'}</table></section>`;
+    const sel = ALL.includes(platform) ? platform : '';
+    const chips = [['', 'Todas'], ...ALL.map((k) => [k, PLATFORM_LABEL[k]])]
+      .map(([k, l]) => `<a class="chip ${k === sel ? 'act' : ''}" href="/admin?tab=actividad${k ? `&p=${k}` : ''}">${l}</a>`).join('');
+    body = `<section><h2>Actividad reciente${sel ? ` · ${PLATFORM_LABEL[sel]}` : ''}</h2><div class="chips">${chips}</div>
+      ${eventsTable(recentEvents(sel, 200), !sel)}</section>`;
   }
 
   const count = (k) => (ALL.includes(k) ? ` <span class="n">${listRules(k).length}</span>` : '');
@@ -186,6 +203,7 @@ export function renderAdmin({ flash = '', tab = 'instagram' } = {}) {
 main{max-width:1000px;margin:auto;padding:24px}h1{font-family:Outfit,Inter,sans-serif;margin:0 0 4px}h1 b{color:var(--o)}
 nav{display:flex;gap:4px;border-bottom:1px solid #333;margin:16px 0 0}nav a{color:var(--g);text-decoration:none;padding:10px 16px;font-weight:600;border-bottom:2px solid transparent}
 nav a.act{color:var(--t);border-color:var(--o)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.chip{color:var(--g);text-decoration:none;border:1px solid #3a3a3a;border-radius:20px;padding:4px 12px;font-size:13px}.chip.act{color:var(--t);border-color:var(--o);background:#2e2018}
 section{background:var(--card);border-radius:10px;padding:20px;margin:20px 0}h2{margin:0 0 6px;font-size:20px}h3{font-size:14px;color:var(--g);margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em}
 .pill{font-size:12px;background:#333;border-radius:20px;padding:3px 10px;margin-left:8px;vertical-align:middle;color:var(--g)}
 .muted{color:var(--g);font-size:13px}code{background:#111;padding:2px 6px;border-radius:4px;color:var(--t)}a{color:var(--o)}

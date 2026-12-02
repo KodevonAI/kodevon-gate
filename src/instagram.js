@@ -5,7 +5,7 @@ import {
   getSetting, setSetting, markSeen, logEvent, getRule, upsertSession, getPendingSession,
   bumpAttempts, setSessionStatus, unmarkSeen,
 } from './db.js';
-import { matchRule, firstReplyFor, hasDm, render } from './engine.js';
+import { matchRule, firstReplyFor, hasDm, render, pickVariant } from './engine.js';
 
 const P = 'instagram';
 const PAYLOAD_PREFIX = 'FOLLOW_CHECK:';
@@ -152,7 +152,7 @@ export async function handleComment(value) {
   logEvent(P, 'info', `Comentario de @${from.username} con palabra clave (regla #${rule.id})`);
 
   if (rule.public_reply) {
-    try { await replyToComment(commentId, render(rule.public_reply, vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
+    try { await replyToComment(commentId, render(pickVariant(rule.public_reply), vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
   }
   if (!hasDm(rule)) return; // regla solo de comentario
   try {
