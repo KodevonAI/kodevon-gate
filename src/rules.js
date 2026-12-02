@@ -26,11 +26,13 @@ export const DEFAULTS = {
 
 /** Campos obligatorios por plataforma (después de aplicar defaults). */
 export const REQUIRED = {
-  instagram: ['keywords', 'ask_follow_msg', 'content_msg'],
-  tiktok: ['keywords', 'public_reply', 'ask_follow_msg', 'content_msg'],
+  instagram: ['keywords'],
+  tiktok: ['keywords', 'public_reply'],
   youtube: ['keywords', 'public_reply'],
-  facebook: ['keywords', 'content_msg'],
+  facebook: ['keywords'],
 };
+/** Si la regla envía DM (tiene content_msg), estos campos también son obligatorios. Sin content_msg: solo comentario. */
+const REQUIRED_WITH_DM = { instagram: ['ask_follow_msg'], tiktok: ['ask_follow_msg'] };
 
 export class RuleError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -81,10 +83,18 @@ export async function buildRule(input, { existing = null, applyDefaults = false 
   rule.media_id = rule.media_id || '';
   rule.active = toBool(b.active, existing ? Boolean(existing.active) : true);
 
-  if (applyDefaults) {
+  if (rule.keywords.split(',').some((k) => k.trim() === '*') && !rule.media_id) {
+    throw new RuleError('La palabra clave * (cualquier comentario) exige link o ID del post/video');
+  }
+  const hasDm = Boolean(String(rule.content_msg || '').trim());
+  // Los textos por defecto hablan del DM: solo tienen sentido si la regla envía uno.
+  if (applyDefaults && hasDm) {
     for (const [k, v] of Object.entries(DEFAULTS[platform])) if (!String(rule[k] || '').trim()) rule[k] = v;
   }
-  const missing = REQUIRED[platform].filter((k) => !String(rule[k] || '').trim());
+  const missing = [...REQUIRED[platform], ...(hasDm ? REQUIRED_WITH_DM[platform] || [] : [])]
+    .filter((k) => !String(rule[k] || '').trim());
+  // Sin DM la regla solo responde el comentario: necesita respuesta pública.
+  if (!hasDm && !String(rule.public_reply || '').trim() && !missing.includes('public_reply')) missing.push('public_reply o content_msg');
   if (missing.length) throw new RuleError(`Faltan campos para ${platform}: ${missing.join(', ')}`);
   return rule;
 }

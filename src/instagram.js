@@ -5,7 +5,7 @@ import {
   getSetting, setSetting, markSeen, logEvent, getRule, upsertSession, getPendingSession,
   bumpAttempts, setSessionStatus, unmarkSeen,
 } from './db.js';
-import { matchRule, render } from './engine.js';
+import { matchRule, firstReplyFor, hasDm, render } from './engine.js';
 
 const P = 'instagram';
 const PAYLOAD_PREFIX = 'FOLLOW_CHECK:';
@@ -146,6 +146,7 @@ export async function handleComment(value) {
   const rule = matchRule(P, text, mediaId);
   if (!rule) return;
   if (!markSeen(P, `comment:${commentId}`)) return;
+  if (!firstReplyFor(P, rule, mediaId, from.id)) return; // ya le respondimos en este post
 
   const vars = { username: from.username || '', nombre: from.username || '' };
   logEvent(P, 'info', `Comentario de @${from.username} con palabra clave (regla #${rule.id})`);
@@ -153,6 +154,7 @@ export async function handleComment(value) {
   if (rule.public_reply) {
     try { await replyToComment(commentId, render(rule.public_reply, vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
   }
+  if (!hasDm(rule)) return; // regla solo de comentario
   try {
     await deliverOrAsk({ comment_id: commentId }, from.id, rule, from.username || '');
   } catch (e) {
@@ -243,7 +245,7 @@ export async function handleMessaging(m) {
 
     // ¿Escribió la palabra clave por DM?
     const rule = text ? matchRule(P, text) : null;
-    if (rule) {
+    if (rule && hasDm(rule)) {
       logEvent(P, 'info', `DM con palabra clave (regla #${rule.id})`);
       await deliverOrAsk({ id: sender }, sender, rule, '');
       return;

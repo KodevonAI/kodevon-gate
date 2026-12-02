@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { request } from './http.js';
 import { getSetting, setSetting, markSeen, logEvent } from './db.js';
-import { matchRule, render } from './engine.js';
+import { matchRule, firstReplyFor, render } from './engine.js';
 
 const P = 'youtube';
 const YT = 'https://www.googleapis.com/youtube/v3';
@@ -67,6 +67,7 @@ export async function processThreads(items, { initialize = false, reply }) {
     if (top.authorChannelId?.value === channelId) continue;
     const rule = matchRule(P, top.textOriginal || top.textDisplay || '', th.snippet?.videoId || '');
     if (!rule || !rule.public_reply) continue;
+    if (!firstReplyFor(P, rule, th.snippet?.videoId, top.authorChannelId?.value || top.authorDisplayName)) continue; // ya le respondimos en este video
     const name = String(top.authorDisplayName || '').replace(/^@/, '');
     try {
       await reply(th.id, render(rule.public_reply, { username: name, nombre: name }));
