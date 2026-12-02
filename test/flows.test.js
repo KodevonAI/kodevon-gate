@@ -399,3 +399,66 @@ test('FB: link de reel → ID del post; sin conexión propia reutiliza la págin
   assert.equal(fbMod.pageId(), '321');
   assert.equal(fbMod.pageToken(), 'igpage');
 });
+
+test('match: tolera un error de tipeo solo en comentarios cortos y en el post de la regla', () => {
+  saveRule({ platform: 'youtube', keywords: 'nod', media_id: 'V9', public_reply: 'Guía: https://kodevon.com/guias/nod', active: true });
+  saveRule({ platform: 'youtube', keywords: 'web', public_reply: 'Guía web', active: true }); // sin post: aplica a todos
+  assert.ok(matchRule('youtube', 'Not', 'V9'));
+  assert.ok(matchRule('youtube', 'nodd!', 'V9'));
+  assert.ok(matchRule('youtube', 'Nod porfa', 'V9'));
+  assert.equal(matchRule('youtube', 'Not', 'OTRO'), null); // otro video
+  assert.equal(matchRule('youtube', 'no se si funciona esto', 'V9'), null); // comentario largo
+  assert.equal(matchRule('youtube', 'wey', 'OTRO'), null); // regla sin post: sin tolerancia
+  assert.equal(matchRule('youtube', 'xyz', 'V9'), null);
+});
+
+test('IG: regla sin contenido de DM → solo respuesta pública', async () => {
+  saveRule({ platform: 'instagram', keywords: 'nod', public_reply: 'Guía: https://kodevon.com/guias/nod', active: true });
+  mockFetch(() => ({ id: 'r1' }));
+  await ig.handleWebhook({ object: 'instagram', entry: [{ id: '999', changes: [{ field: 'comments', value: { id: 'c1', text: 'nod', from: { id: 'u1', username: 'ana' }, media: { id: 'm1' } } }] }] });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/c1\/replies$/);
+  // Escribir la palabra por DM no envía nada
+  await ig.handleWebhook({ object: 'instagram', entry: [{ id: '999', messaging: [{ sender: { id: 'IGSID1' }, recipient: { id: '999' }, message: { mid: 'x1', text: 'nod' } }] }] });
+  assert.equal(calls.length, 1);
+});
+
+test('TikTok: regla sin contenido de DM → responde el comentario y no abre sesión', async () => {
+  saveRule({ platform: 'tiktok', keywords: 'nod', public_reply: 'Guía: https://kodevon.com/guias/nod', active: true });
+  const replies = [];
+  await tt.processComments('V1', [{ comment_id: 'c1', text: 'nod', username: 'ana' }], { reply: async (v, c, text) => replies.push(text) });
+  assert.deepEqual(replies, ['Guía: https://kodevon.com/guias/nod']);
+  assert.equal(getDb().prepare('SELECT COUNT(*) n FROM sessions').get().n, 0);
+});
+
+test('match: comodín * responde cualquier comentario solo en el post de la regla', () => {
+  saveRule({ platform: 'youtube', keywords: '*', media_id: 'V9', public_reply: 'Guía', active: true });
+  assert.ok(matchRule('youtube', 'que buen video 🔥', 'V9'));
+  assert.ok(matchRule('youtube', '👏👏', 'V9'));
+  assert.equal(matchRule('youtube', 'que buen video', 'OTRO'), null);
+  assert.equal(matchRule('youtube', 'que buen video'), null); // DM: sin post
+});
+
+test('YouTube: comodín responde una sola vez por persona en cada video', async () => {
+  saveRule({ platform: 'youtube', keywords: '*', media_id: 'v1', public_reply: 'Guía {nombre}', active: true });
+  setSetting('yt_channel_id', 'MYCH');
+  const th = (id, text, author, video = 'v1') => ({ id, snippet: { videoId: video, topLevelComment: { snippet: { textOriginal: text, authorChannelId: { value: author }, authorDisplayName: `@${author}` } } } });
+  const replies = [];
+  await yt.processThreads([th('t1', 'genial', 'A'), th('t2', 'otra vez', 'A'), th('t3', 'wow', 'B'), th('t4', 'hola', 'C', 'v2')], { reply: async (pid) => replies.push(pid) });
+  assert.deepEqual(replies, ['t1', 't3']);
+});
+
+test('TikTok e IG: comodín responde cualquier comentario del post, una vez por persona', async () => {
+  saveRule({ platform: 'tiktok', keywords: '*', media_id: 'V1', public_reply: 'Guía', active: true });
+  const replies = [];
+  await tt.processComments('V1', [{ comment_id: 'c1', text: 'genial', username: 'ana' }, { comment_id: 'c2', text: 'gracias', username: 'ana' }, { comment_id: 'c3', text: '🔥', username: 'luis' }], { reply: async (v, c) => replies.push(c) });
+  assert.deepEqual(replies, ['c1', 'c3']);
+
+  saveRule({ platform: 'instagram', keywords: '*', media_id: 'm1', public_reply: 'Guía', active: true });
+  mockFetch(() => ({ id: 'r1' }));
+  const c = (id, user) => ({ object: 'instagram', entry: [{ id: '999', changes: [{ field: 'comments', value: { id, text: 'me encanta', from: { id: user, username: user }, media: { id: 'm1' } } }] }] });
+  await ig.handleWebhook(c('x1', 'u1'));
+  await ig.handleWebhook(c('x2', 'u1'));
+  await ig.handleWebhook(c('x3', 'u2'));
+  assert.deepEqual(calls.map((k) => k.url.match(/\/(x\d)\/replies/)[1]), ['x1', 'x3']);
+});

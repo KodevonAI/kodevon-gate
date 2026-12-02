@@ -117,3 +117,22 @@ test('API: Facebook subscribe y selftest exigen conexión y clave', async () => 
   assert.equal(r.status, 500);
   assert.match((await r.json()).error, /no está conectado/);
 });
+
+test('API: Instagram/TikTok/Facebook aceptan regla solo con respuesta pública', async () => {
+  for (const platform of ['instagram', 'tiktok', 'facebook']) {
+    const r = await call('POST', '/rules', { platform, keywords: ['nod'], public_reply: 'Guía: https://kodevon.com/guias/nod' });
+    const body = await r.json();
+    assert.equal(r.status, 201, `${platform}: ${JSON.stringify(body)}`);
+    assert.equal(body.content_msg, '');
+  }
+  const bad = await call('POST', '/rules', { platform: 'instagram', keywords: ['nod'], public_reply: '', content_msg: '' });
+  assert.equal(bad.status, 400);
+});
+
+test('API: comodín * exige post/video', async () => {
+  const bad = await call('POST', '/rules', { platform: 'youtube', keywords: ['*'], public_reply: 'Guía' });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /\*/);
+  const ok = await call('POST', '/rules', { platform: 'youtube', keywords: ['*'], media_url: 'https://youtu.be/abcdefghijk', public_reply: 'Guía' });
+  assert.equal(ok.status, 201);
+});

@@ -5,7 +5,7 @@ import {
   getSetting, setSetting, markSeen, logEvent, getRule, upsertSession, getPendingSession,
   bumpAttempts, setSessionStatus, listRules,
 } from './db.js';
-import { matchRule, render, isConfirmation } from './engine.js';
+import { matchRule, firstReplyFor, hasDm, render, isConfirmation } from './engine.js';
 
 const P = 'tiktok';
 const api = () => `https://business-api.tiktok.com/open_api/${config.tiktok.apiVersion}`;
@@ -168,7 +168,7 @@ export async function handleMessage(content) {
       setSessionStatus(lead.id, 'delivered');
     }
   }
-  if (rule && rule.active) {
+  if (rule && rule.active && hasDm(rule)) {
     logEvent(P, 'info', `DM de @${username} (regla #${rule.id})`);
     await startDelivery(conversationId, rule, username);
     return;
@@ -217,10 +217,11 @@ export async function processComments(videoId, comments, { initialize = false, r
     if (c.owner === true || (username && username.toLowerCase() === me)) continue;
     const rule = matchRule(P, String(c.text || ''), videoId);
     if (!rule || !rule.public_reply) continue;
+    if (!firstReplyFor(P, rule, videoId, username || pick(c, 'user_id', 'open_id'))) continue; // ya le respondimos en este video
     const name = username || String(pick(c, 'display_name') || '');
     try {
       await reply(videoId, id, render(rule.public_reply, { username: name, nombre: pick(c, 'display_name') || name, palabra: firstKeyword(rule) }));
-      if (username) upsertSession(P, userKey(username), rule.id, username, 'awaiting_follow');
+      if (username && hasDm(rule)) upsertSession(P, userKey(username), rule.id, username, 'awaiting_follow');
       logEvent(P, 'info', `Respondido comentario de @${name} en video ${videoId} (regla #${rule.id})`);
     } catch (e) {
       logEvent(P, 'error', `No se pudo responder el comentario ${id}: ${e.message}`);

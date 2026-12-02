@@ -35,13 +35,13 @@ function ruleForm(platform, r = {}) {
     ${r.id ? `<input type="hidden" name="id" value="${r.id}">` : ''}
     <div class="row">
       <label>Nombre<input name="name" value="${esc(r.name)}" placeholder="Ej: Guía de automatización"></label>
-      <label>Palabras clave<small>Separadas por coma. No importan mayúsculas ni tildes.</small><input name="keywords" required value="${esc(r.keywords)}" placeholder="GUIA, CALCULO"></label>
+      <label>Palabras clave<small>Separadas por coma. No importan mayúsculas ni tildes. Usa * para responder cualquier comentario del post (exige link del post).</small><input name="keywords" required value="${esc(r.keywords)}" placeholder="GUIA, CALCULO"></label>
       <label>Link o ID del ${isPost ? 'post' : 'video'} (opcional)<small>Pega el link del ${isPost ? 'post/reel' : 'video'}. Vacío = aplica a todos</small><input name="media_id" value="${esc(r.media_id)}"></label>
     </div>
     ${field('public_reply', 'Respuesta pública al comentario', isYt ? 'Incluye aquí el link al contenido.' : platform === 'tiktok' ? 'Pídele que te escriba por DM. {palabra} = la palabra clave. Ej: ¡Hola {nombre}! Escríbeme {palabra} por DM 📩' : 'Ej: ¡Listo {username}! Te escribí por DM 📩')}
     ${!isYt && !isFb ? field('ask_follow_msg', 'DM: pedir que te siga', platform === 'tiktok' ? 'Se envía si escribe por DM y aún no te sigue. Pide que te siga y responda LISTO.' : 'Se envía con el botón "Ya te sigo".', 3) : ''}
     ${!isYt && !isFb ? field('not_following_msg', 'DM: si todavía no te sigue', 'Se envía cuando la verificación dice que no te sigue.', 2) : ''}
-    ${!isYt ? field('content_msg', isFb ? 'Messenger: contenido prometido' : 'DM: contenido prometido', 'El mensaje con el link/contenido.', 3) : ''}
+    ${!isYt ? field('content_msg', isFb ? 'Messenger: contenido prometido' : 'DM: contenido prometido', 'El mensaje con el link/contenido. Vacío = solo se responde el comentario (sin DM).', 3) : ''}
     <div class="actions">
       <label class="check"><input type="checkbox" name="active" ${r.id ? (r.active ? 'checked' : '') : 'checked'}> Activa</label>
       <button>${r.id ? 'Guardar' : 'Crear regla'}</button>

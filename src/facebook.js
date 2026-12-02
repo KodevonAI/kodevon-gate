@@ -4,7 +4,7 @@
 import { config } from './config.js';
 import { request } from './http.js';
 import { getSetting, setSetting, markSeen, unmarkSeen, logEvent, listRules, upsertSession } from './db.js';
-import { matchRule, render } from './engine.js';
+import { matchRule, firstReplyFor, hasDm, render } from './engine.js';
 import * as ig from './instagram.js';
 
 const P = 'facebook';
@@ -128,12 +128,14 @@ export async function handleComment(value) {
   const rule = await findRule(value.message || '', value.post_id, value.video_id);
   if (!rule) return;
   if (!markSeen(P, `comment:${commentId}`)) return;
+  if (!firstReplyFor(P, rule, value.post_id, from.id)) return; // ya le respondimos en este post
 
   const vars = { username: from.name || '', nombre: firstName(from.name) };
   logEvent(P, 'info', `Comentario de ${from.name || from.id} con palabra clave (regla #${rule.id})`);
   if (rule.public_reply) {
     try { await replyToComment(commentId, render(rule.public_reply, vars)); } catch (e) { logEvent(P, 'error', `Respuesta pública falló: ${e.message}`); }
   }
+  if (!hasDm(rule)) return; // regla solo de comentario
   try {
     const r = await sendMessage({ comment_id: commentId }, render(rule.content_msg, vars));
     upsertSession(P, r.recipient_id || from.id, rule.id, from.name || '', 'delivered');
@@ -148,7 +150,7 @@ export async function handleMessaging(m) {
   if (!sender || sender === pageId() || m.message?.is_echo) return;
   const text = m.message?.text || '';
   const rule = text ? matchRule(P, text) : null;
-  if (!rule) return;
+  if (!rule || !hasDm(rule)) return;
   const mid = m.message?.mid;
   if (mid && !markSeen(P, `msg:${mid}`)) return;
   try {
